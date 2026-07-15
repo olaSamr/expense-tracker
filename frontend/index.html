@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Expense Tracker</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Chart.js from CDN - the magic behind our pretty visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header - keeps it clean and minimal -->
+        <header class="app-header">
+            <h1 class="app-title">💰 Expense Tracker</h1>
+            <span class="month-label" id="currentMonth"></span>
+        </header>
+
+        <!-- Main content area - each view gets shown/hidden via JS -->
+        <main class="content">
+
+            <!-- ==================== DASHBOARD VIEW ==================== -->
+            <!-- The home base - quick glance at where your money went -->
+            <section class="view active" id="view-dashboard">
+                <!-- Monthly total card - the big scary number -->
+                <div class="card total-card animate-in">
+                    <div class="card-label">This Month's Spending</div>
+                    <div class="total-amount" id="monthlyTotal">$0.00</div>
+                    <div class="card-sublabel" id="transactionCount">0 transactions</div>
+                </div>
+
+                <!-- Category breakdown donut - where did it all go? -->
+                <div class="card chart-card animate-in">
+                    <h3 class="card-title">Category Breakdown</h3>
+                    <div class="chart-container donut-container">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                    <div class="category-legend" id="categoryLegend"></div>
+                </div>
+
+                <!-- Spending trend line chart - the trajectory of your wallet -->
+                <div class="card chart-card animate-in">
+                    <h3 class="card-title">Spending Trend</h3>
+                    <div class="chart-container line-container">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent transactions - last few things you bought -->
+                <div class="card animate-in">
+                    <h3 class="card-title">Recent Transactions</h3>
+                    <div class="transaction-list" id="recentTransactions">
+                        <div class="empty-state">No expenses yet. Add your first one!</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== ADD EXPENSE VIEW ==================== -->
+            <!-- The main event - snap a receipt or type it in manually -->
+            <section class="view" id="view-add">
+                <!-- Receipt upload area - prominent and inviting -->
+                <div class="card upload-card animate-in">
+                    <h3 class="card-title">📸 Scan Receipt</h3>
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">📄</div>
+                        <p class="upload-text">Tap to take photo or upload receipt</p>
+                        <p class="upload-subtext">Drag & drop also works on desktop</p>
+                        <!-- capture="environment" opens the rear camera on mobile - neat trick -->
+                        <input type="file" id="receiptInput" accept="image/*" capture="environment" hidden>
+                    </div>
+                    <div class="upload-preview" id="uploadPreview" hidden>
+                        <img id="previewImage" alt="Receipt preview">
+                        <button class="btn btn-secondary" id="clearUpload">✕ Clear</button>
+                    </div>
+                    <div class="ocr-status" id="ocrStatus" hidden>
+                        <div class="spinner"></div>
+                        <span>Reading receipt...</span>
+                    </div>
+                </div>
+
+                <!-- Manual entry form - for when you don't have a receipt -->
+                <div class="card animate-in">
+                    <h3 class="card-title">✏️ Manual Entry</h3>
+                    <form id="expenseForm" class="expense-form">
+                        <div class="form-group">
+                            <label for="expenseAmount">Amount</label>
+                            <div class="input-with-prefix">
+                                <span class="input-prefix">$</span>
+                                <input type="number" id="expenseAmount" step="0.01" min="0" placeholder="0.00" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="expenseVendor">Vendor</label>
+                            <input type="text" id="expenseVendor" placeholder="Where did you spend?" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="expenseCategory">Category</label>
+                            <select id="expenseCategory" required>
+                                <option value="">Select category...</option>
+                                <option value="food">🍔 Food & Dining</option>
+                                <option value="transport">🚗 Transport</option>
+                                <option value="shopping">🛍️ Shopping</option>
+                                <option value="bills">📱 Bills & Utilities</option>
+                                <option value="entertainment">🎬 Entertainment</option>
+                                <option value="other">📦 Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="expenseDate">Date</label>
+                            <input type="date" id="expenseDate" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="expenseNotes">Notes (optional)</label>
+                            <textarea id="expenseNotes" placeholder="Any extra details..." rows="2"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">
+                            ➕ Add Expense
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ==================== BUDGET VIEW ==================== -->
+            <!-- Set limits, watch the bars fill up - hopefully slowly -->
+            <section class="view" id="view-budget">
+                <div class="card animate-in">
+                    <h3 class="card-title">📊 Monthly Budgets</h3>
+                    <p class="card-description">Set spending limits per category</p>
+                    <div class="budget-list" id="budgetList">
+                        <!-- Budget items rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Budget form to set/update limits -->
+                <div class="card animate-in">
+                    <h3 class="card-title">Set Budget</h3>
+                    <form id="budgetForm" class="expense-form">
+                        <div class="form-group">
+                            <label for="budgetCategory">Category</label>
+                            <select id="budgetCategory" required>
+                                <option value="">Select category...</option>
+                                <option value="food">🍔 Food & Dining</option>
+                                <option value="transport">🚗 Transport</option>
+                                <option value="shopping">🛍️ Shopping</option>
+                                <option value="bills">📱 Bills & Utilities</option>
+                                <option value="entertainment">🎬 Entertainment</option>
+                                <option value="other">📦 Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="budgetAmount">Monthly Limit</label>
+                            <div class="input-with-prefix">
+                                <span class="input-prefix">$</span>
+                                <input type="number" id="budgetAmount" step="1" min="0" placeholder="500" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">
+                            💾 Save Budget
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ==================== HISTORY VIEW ==================== -->
+            <!-- All your expenses, searchable and exportable -->
+            <section class="view" id="view-history">
+                <div class="card animate-in">
+                    <div class="history-controls">
+                        <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search expenses...">
+                        <div class="filter-row">
+                            <select id="filterCategory" class="filter-select">
+                                <option value="">All Categories</option>
+                                <option value="food">🍔 Food</option>
+                                <option value="transport">🚗 Transport</option>
+                                <option value="shopping">🛍️ Shopping</option>
+                                <option value="bills">📱 Bills</option>
+                                <option value="entertainment">🎬 Entertainment</option>
+                                <option value="other">📦 Other</option>
+                            </select>
+                            <input type="month" id="filterMonth" class="filter-select">
+                        </div>
+                        <button class="btn btn-secondary btn-block" id="exportBtn">
+                            📥 Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card animate-in">
+                    <div class="transaction-list full-list" id="historyList">
+                        <div class="empty-state">No expenses found</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom navigation bar - the thing that makes it feel like a real app -->
+        <nav class="bottom-nav">
+            <button class="nav-item active" data-view="dashboard">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">Dashboard</span>
+            </button>
+            <button class="nav-item" data-view="add">
+                <span class="nav-icon">➕</span>
+                <span class="nav-label">Add</span>
+            </button>
+            <button class="nav-item" data-view="budget">
+                <span class="nav-icon">🎯</span>
+                <span class="nav-label">Budget</span>
+            </button>
+            <button class="nav-item" data-view="history">
+                <span class="nav-icon">📋</span>
+                <span class="nav-label">History</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Toast notification for feedback -->
+    <div class="toast" id="toast" hidden>
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
